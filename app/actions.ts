@@ -17,11 +17,12 @@ export async function createInstance(input: unknown): Promise<ActionResult<{ id:
     const issue = parsed.error.issues[0];
     return { ok: false, error: issue?.message ?? 'Invalid input' };
   }
-  const { name, description, service, gpuType } = parsed.data;
+  const { name, description, service, gpuType, gpuCount } = parsed.data;
 
   const id = crypto.randomUUID();
   const now = new Date();
   const serviceLabel = SERVICE_LABELS[service] ?? service;
+  const gpuDescription = gpuCount > 1 ? `${gpuCount}× ${gpuType}` : gpuType;
 
   try {
     await db.batch([
@@ -31,6 +32,7 @@ export async function createInstance(input: unknown): Promise<ActionResult<{ id:
         description: description || null,
         service,
         gpuType,
+        gpuCount,
         status: 'running',
         startedAt: now,
         createdAt: now,
@@ -47,17 +49,19 @@ export async function createInstance(input: unknown): Promise<ActionResult<{ id:
             service,
             serviceLabel,
             gpuType,
+            gpuCount,
           },
           createdAt: now,
         },
         {
           instanceId: id,
           eventType: 'started',
-          message: `Started on ${serviceLabel} with ${gpuType}`,
+          message: `Started on ${serviceLabel} with ${gpuDescription}`,
           metadata: {
             service,
             serviceLabel,
             gpuType,
+            gpuCount,
             startedAt: now.toISOString(),
           },
           createdAt: new Date(now.getTime() + 1),

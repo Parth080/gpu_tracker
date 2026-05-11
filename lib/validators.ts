@@ -17,6 +17,12 @@ export const createInstanceSchema = z.object({
     .trim()
     .min(1, 'GPU type is required')
     .max(60, 'GPU type too long (max 60)'),
+  gpuCount: z.coerce
+    .number()
+    .int('GPU count must be a whole number')
+    .min(1, 'GPU count must be at least 1')
+    .max(64, 'GPU count too large (max 64)')
+    .default(1),
 });
 
 export type CreateInstanceInput = z.infer<typeof createInstanceSchema>;

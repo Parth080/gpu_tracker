@@ -19,6 +19,7 @@ export function CreateInstanceForm({
   const [description, setDescription] = useState('');
   const [service, setService] = useState<string>(SERVICES[0].value);
   const [gpuType, setGpuType] = useState<string>('');
+  const [gpuCount, setGpuCount] = useState<number>(1);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,11 +32,12 @@ export function CreateInstanceForm({
       return;
     }
     startTransition(async () => {
-      const ok = await onSubmit({ name, description, service, gpuType });
+      const ok = await onSubmit({ name, description, service, gpuType, gpuCount });
       if (ok) {
         setName('');
         setDescription('');
         setGpuType('');
+        setGpuCount(1);
       }
     });
   }
@@ -45,8 +47,8 @@ export function CreateInstanceForm({
       onSubmit={handleSubmit}
       className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
+      <div className="grid gap-4 sm:grid-cols-6">
+        <div className="flex flex-col gap-1.5 sm:col-span-6">
           <label htmlFor="instance-name" className="text-sm font-medium">
             Name <span className="text-red-500">*</span>
           </label>
@@ -63,7 +65,7 @@ export function CreateInstanceForm({
           />
         </div>
 
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
+        <div className="flex flex-col gap-1.5 sm:col-span-6">
           <label htmlFor="instance-description" className="text-sm font-medium">
             Description
           </label>
@@ -80,7 +82,7 @@ export function CreateInstanceForm({
           <div className="text-right text-xs text-zinc-400">{description.length}/500</div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
           <label htmlFor="instance-service" className="text-sm font-medium">
             Service
           </label>
@@ -99,7 +101,7 @@ export function CreateInstanceForm({
           </select>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5 sm:col-span-3">
           <label htmlFor="instance-gpu" className="text-sm font-medium">
             GPU type <span className="text-red-500">*</span>
           </label>
@@ -112,6 +114,27 @@ export function CreateInstanceForm({
             required
             disabled={pending}
             placeholder="e.g. H100 80GB, A100, RTX 4090"
+            className={inputCls}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5 sm:col-span-1">
+          <label htmlFor="instance-gpu-count" className="text-sm font-medium">
+            Qty <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="instance-gpu-count"
+            type="number"
+            min={1}
+            max={64}
+            step={1}
+            value={gpuCount}
+            onChange={(e) => {
+              const n = parseInt(e.target.value, 10);
+              setGpuCount(Number.isFinite(n) && n > 0 ? n : 1);
+            }}
+            required
+            disabled={pending}
             className={inputCls}
           />
         </div>

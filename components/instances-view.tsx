@@ -55,6 +55,7 @@ export function InstancesView({ initialInstances }: { initialInstances: Instance
           description: input.description || null,
           service: input.service,
           gpuType: input.gpuType,
+          gpuCount: input.gpuCount,
           status: 'running',
           startedAt: now,
           stoppedAt: null,

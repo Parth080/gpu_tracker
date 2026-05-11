@@ -94,7 +94,12 @@ export function InstanceCard(props: CardProps) {
           </div>
           <div className="flex items-center gap-2">
             <Cpu className="size-3.5 shrink-0" />
-            <span>{instance.gpuType}</span>
+            <span>
+              {instance.gpuCount > 1 && (
+                <span className="font-semibold">{instance.gpuCount}× </span>
+              )}
+              {instance.gpuType}
+            </span>
           </div>
         </div>
 

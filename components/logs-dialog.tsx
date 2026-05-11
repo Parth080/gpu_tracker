@@ -81,7 +81,9 @@ export function LogsDialog({
               {instance.name}
             </h2>
             <p className="mt-0.5 text-xs text-zinc-500">
-              {SERVICE_LABELS[instance.service] ?? instance.service} · {instance.gpuType}
+              {SERVICE_LABELS[instance.service] ?? instance.service} ·{' '}
+              {instance.gpuCount > 1 && `${instance.gpuCount}× `}
+              {instance.gpuType}
             </p>
           </div>
           <button
@@ -124,10 +126,13 @@ export function LogsDialog({
                             'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
                           log.eventType === 'started' &&
                             'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+                          log.eventType === 'restarted' &&
+                            'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
                           log.eventType === 'stopped' &&
                             'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
                           log.eventType !== 'created' &&
                             log.eventType !== 'started' &&
+                            log.eventType !== 'restarted' &&
                             log.eventType !== 'stopped' &&
                             'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                         )}

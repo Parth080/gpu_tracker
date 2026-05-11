@@ -10,6 +10,7 @@ export const instances = sqliteTable(
     description: text('description'),
     service: text('service').notNull(),
     gpuType: text('gpu_type').notNull(),
+    gpuCount: integer('gpu_count').notNull().default(1),
     status: text('status').notNull().default('running'),
     startedAt: integer('started_at', { mode: 'timestamp_ms' })
       .notNull()

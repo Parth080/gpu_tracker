@@ -3,13 +3,17 @@
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Play } from 'lucide-react';
-import { createInstance } from '@/app/actions';
 import { SERVICES } from '@/lib/constants';
+import type { CreateInstanceInput } from '@/lib/validators';
 
 const inputCls =
   'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:placeholder:text-zinc-600 dark:focus:border-zinc-600 dark:focus:ring-zinc-800';
 
-export function CreateInstanceForm() {
+export function CreateInstanceForm({
+  onSubmit,
+}: {
+  onSubmit: (input: CreateInstanceInput) => Promise<boolean>;
+}) {
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -27,14 +31,11 @@ export function CreateInstanceForm() {
       return;
     }
     startTransition(async () => {
-      const result = await createInstance({ name, description, service, gpuType });
-      if (result.ok) {
-        toast.success(`Started: ${name}`);
+      const ok = await onSubmit({ name, description, service, gpuType });
+      if (ok) {
         setName('');
         setDescription('');
         setGpuType('');
-      } else {
-        toast.error(result.error);
       }
     });
   }

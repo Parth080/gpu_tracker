@@ -1,30 +1,38 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { toast } from 'sonner';
-import { Cpu, FileText, Loader2, Server, Square } from 'lucide-react';
-import { stopInstance } from '@/app/actions';
+import { useState } from 'react';
+import { Cpu, FileText, Play, Server, Square } from 'lucide-react';
 import type { Instance } from '@/lib/db';
 import { SERVICE_LABELS } from '@/lib/constants';
 import { RuntimeCounter } from './runtime-counter';
 import { LogsDialog } from './logs-dialog';
 import { cn, formatDuration } from '@/lib/utils';
 
-export function InstanceCard({ instance }: { instance: Instance }) {
-  const [pending, startTransition] = useTransition();
+type CardProps = {
+  instance: Instance;
+} & (
+  | { onStop: (id: string, name: string) => void; onRestart?: never }
+  | { onRestart: (id: string, name: string) => void; onStop?: never }
+);
+
+export function InstanceCard(props: CardProps) {
+  const { instance } = props;
   const [logsOpen, setLogsOpen] = useState(false);
   const isRunning = instance.status === 'running';
+  const isOptimistic = instance.id.startsWith('optimistic-');
 
   function handleStop() {
+    if (isOptimistic) return;
+    if (!('onStop' in props) || !props.onStop) return;
     if (!confirm(`Stop "${instance.name}"?`)) return;
-    startTransition(async () => {
-      const result = await stopInstance(instance.id);
-      if (result.ok) {
-        toast.success(`Stopped: ${instance.name}`);
-      } else {
-        toast.error(result.error);
-      }
-    });
+    props.onStop(instance.id, instance.name);
+  }
+
+  function handleRestart() {
+    if (isOptimistic) return;
+    if (!('onRestart' in props) || !props.onRestart) return;
+    if (!confirm(`Restart "${instance.name}"?`)) return;
+    props.onRestart(instance.id, instance.name);
   }
 
   const startedAt =
@@ -43,7 +51,8 @@ export function InstanceCard({ instance }: { instance: Instance }) {
           'group relative flex flex-col rounded-xl border bg-white p-4 shadow-sm transition dark:bg-zinc-900',
           isRunning
             ? 'border-emerald-200 dark:border-emerald-900/60'
-            : 'border-zinc-200 dark:border-zinc-800'
+            : 'border-zinc-200 dark:border-zinc-800',
+          isOptimistic && 'opacity-70'
         )}
       >
         <div className="mb-3 flex items-start justify-between gap-2">
@@ -106,24 +115,31 @@ export function InstanceCard({ instance }: { instance: Instance }) {
           <button
             type="button"
             onClick={() => setLogsOpen(true)}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus:ring-zinc-700"
+            disabled={isOptimistic}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-zinc-300 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:focus:ring-zinc-700"
           >
             <FileText className="size-3.5" />
             Logs
           </button>
-          {isRunning && (
+          {isRunning && 'onStop' in props && props.onStop && (
             <button
               type="button"
               onClick={handleStop}
-              disabled={pending}
+              disabled={isOptimistic}
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-300 disabled:cursor-not-allowed disabled:opacity-60 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60 dark:focus:ring-red-900"
             >
-              {pending ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Square className="size-3.5" />
-              )}
+              <Square className="size-3.5" />
               Stop
+            </button>
+          )}
+          {!isRunning && 'onRestart' in props && props.onRestart && (
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-300 disabled:cursor-not-allowed disabled:opacity-60 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60 dark:focus:ring-emerald-900"
+            >
+              <Play className="size-3.5" />
+              Restart
             </button>
           )}
         </div>

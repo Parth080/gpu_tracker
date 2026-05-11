@@ -1,13 +1,16 @@
 import type { Instance } from '@/lib/db';
 import { InstanceCard } from './instance-card';
 
-export function InstancesList({
-  instances,
-  variant,
-}: {
+type ListProps = {
   instances: Instance[];
-  variant: 'running' | 'stopped';
-}) {
+} & (
+  | { variant: 'running'; onStop: (id: string, name: string) => void; onRestart?: never }
+  | { variant: 'stopped'; onRestart: (id: string, name: string) => void; onStop?: never }
+);
+
+export function InstancesList(props: ListProps) {
+  const { instances, variant } = props;
+
   if (instances.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 p-8 text-center dark:border-zinc-800 dark:bg-zinc-900/40">
@@ -22,9 +25,13 @@ export function InstancesList({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {instances.map((inst) => (
-        <InstanceCard key={inst.id} instance={inst} />
-      ))}
+      {instances.map((inst) =>
+        props.variant === 'running' ? (
+          <InstanceCard key={inst.id} instance={inst} onStop={props.onStop} />
+        ) : (
+          <InstanceCard key={inst.id} instance={inst} onRestart={props.onRestart} />
+        )
+      )}
     </div>
   );
 }

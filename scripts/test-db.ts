@@ -5,68 +5,97 @@ import { eq, desc } from 'drizzle-orm';
 import { db, instances, instanceLogs } from '../lib/db';
 
 async function main() {
-  console.log('1. Inserting test instance...');
-  const [created] = await db
-    .insert(instances)
-    .values({
-      name: 'test-llama-finetune',
-      description: 'Quick smoke test',
+  console.log('1. Inserting via batch (create flow)...');
+  const id = crypto.randomUUID();
+  const now = new Date();
+  await db.batch([
+    db.insert(instances).values({
+      id,
+      name: 'test-restart-flow',
+      description: 'Smoke test for restart',
       service: 'modal',
-      gpuType: 'h100',
-    })
-    .returning();
-  console.log('   created:', created);
-
-  console.log('\n2. Inserting logs...');
-  await db.insert(instanceLogs).values([
-    {
-      instanceId: created.id,
-      eventType: 'created',
-      message: 'Test instance created',
-      metadata: { source: 'test-script' },
-    },
-    {
-      instanceId: created.id,
-      eventType: 'started',
-      message: 'Started on Modal with H100',
-      metadata: { service: 'modal', gpuType: 'h100' },
-    },
+      gpuType: 'H100 80GB',
+      status: 'running',
+      startedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    }),
+    db.insert(instanceLogs).values([
+      { instanceId: id, eventType: 'created', message: 'created', createdAt: now },
+      {
+        instanceId: id,
+        eventType: 'started',
+        message: 'started',
+        createdAt: new Date(now.getTime() + 1),
+      },
+    ]),
   ]);
-  console.log('   logs inserted');
+  console.log('   ok');
 
-  console.log('\n3. Querying all instances...');
-  const all = await db.select().from(instances).orderBy(desc(instances.startedAt));
-  console.log('   instance count:', all.length);
-  console.log('   running:', all.filter((i) => i.status === 'running').length);
+  console.log('\n2. Stopping...');
+  const stoppedAt = new Date(now.getTime() + 5000);
+  await db.batch([
+    db
+      .update(instances)
+      .set({ status: 'stopped', stoppedAt, updatedAt: stoppedAt })
+      .where(eq(instances.id, id)),
+    db.insert(instanceLogs).values({
+      instanceId: id,
+      eventType: 'stopped',
+      message: 'stopped after 5s',
+      createdAt: stoppedAt,
+    }),
+  ]);
 
-  console.log('\n4. Stopping the instance...');
-  await db
-    .update(instances)
-    .set({ status: 'stopped', stoppedAt: new Date(), updatedAt: new Date() })
-    .where(eq(instances.id, created.id));
-  await db.insert(instanceLogs).values({
-    instanceId: created.id,
-    eventType: 'stopped',
-    message: 'Stopped via test',
-  });
-  console.log('   stopped');
+  console.log('\n3. Restarting...');
+  const restartedAt = new Date(stoppedAt.getTime() + 10000);
+  await db.batch([
+    db
+      .update(instances)
+      .set({
+        status: 'running',
+        startedAt: restartedAt,
+        stoppedAt: null,
+        updatedAt: restartedAt,
+      })
+      .where(eq(instances.id, id)),
+    db.insert(instanceLogs).values({
+      instanceId: id,
+      eventType: 'restarted',
+      message: 'restarted',
+      createdAt: restartedAt,
+    }),
+  ]);
 
-  console.log('\n5. Querying logs for this instance...');
+  console.log('\n4. Checking final state...');
+  const [final] = await db.select().from(instances).where(eq(instances.id, id));
+  console.log(`   status: ${final.status} (expected: running)`);
+  console.log(`   stoppedAt: ${final.stoppedAt} (expected: null)`);
+  console.log(`   startedAt: ${final.startedAt.toISOString()} (should be the restart time)`);
+
   const logs = await db
     .select()
     .from(instanceLogs)
-    .where(eq(instanceLogs.instanceId, created.id))
+    .where(eq(instanceLogs.instanceId, id))
     .orderBy(desc(instanceLogs.createdAt));
-  console.log('   log count:', logs.length);
-  for (const log of logs) {
-    console.log(`   - [${log.eventType}] ${log.message}`);
+  console.log(`\n   ${logs.length} logs (expected: 4)`);
+  for (const l of logs) console.log(`   - [${l.eventType}] ${l.message}`);
+
+  console.log('\n5. Cleaning up...');
+  await db.delete(instances).where(eq(instances.id, id));
+
+  const assertions = [
+    final.status === 'running',
+    final.stoppedAt === null,
+    logs.length === 4,
+    logs[0].eventType === 'restarted',
+  ];
+  if (assertions.every((a) => a)) {
+    console.log('\n✓ All assertions passed');
+  } else {
+    console.error('\n✗ FAILED — some assertions did not hold');
+    process.exit(1);
   }
-
-  console.log('\n6. Cleaning up test row...');
-  await db.delete(instances).where(eq(instances.id, created.id));
-  console.log('   deleted');
-
-  console.log('\nDONE — DB layer works end-to-end.');
 }
 
 main().catch((err) => {
